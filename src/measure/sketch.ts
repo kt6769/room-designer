@@ -96,11 +96,18 @@ function place(a: P, b: P, into: P, o: SOpening, start: number, width: number) {
   return { corner: c, p1, p2, hinge, other, inside: { x: (p1.x + p2.x) / 2 + into.x * k * width, y: (p1.y + p2.y) / 2 + into.y * k * width } };
 }
 
+/** Which way round the room was drawn: 1 or -1. */
+const spin = (r: SRoom) => Math.sign(r.pts.reduce((s, p, i) => { const q = r.pts[(i + 1) % r.pts.length]; return s + p.x * q.y - q.x * p.y; }, 0)) || 1;
+
+/** 1 for an ordinary corner, -1 for one that pokes into the room (the inside corner of an L). */
+function bend(r: SRoom, i: number): number {
+  const n = r.pts.length, p = r.pts[(i + n - 1) % n], c = r.pts[i % n], q = r.pts[(i + 1) % n];
+  return Math.sign(((c.x - p.x) * (q.y - c.y) - (c.y - p.y) * (q.x - c.x)) * spin(r)) || 1;
+}
+
 /** Unit direction from wall `edge` into its room. */
 function into(r: SRoom, edge: number): P {
-  let area = 0;
-  r.pts.forEach((p, i) => { const q = r.pts[(i + 1) % r.pts.length]; area += p.x * q.y - q.x * p.y; });
-  const a = r.pts[edge], b = r.pts[(edge + 1) % r.pts.length], l = (len(a, b) || 1) * Math.sign(area || 1);
+  const a = r.pts[edge], b = r.pts[(edge + 1) % r.pts.length], l = (len(a, b) || 1) * spin(r);
   return { x: -(b.y - a.y) / l, y: (b.x - a.x) / l };
 }
 
@@ -113,7 +120,7 @@ export function openingShape(sk: Sketch, o: SOpening, half: number) {
 
 // ── Questions ────────────────────────────────────────────────────────────────────────────────
 
-interface Seg { ax: 'x' | 'y'; from: number; to: number; at: number; whole: boolean; room: number } // a stretch of wall running along `ax`
+interface Seg { ax: 'x' | 'y'; from: number; to: number; at: number; whole: boolean; room: number; add: number } // a stretch of wall running along `ax`; add: cm from the length taped inside the room to the wall's middle line
 const segKey = (s: Seg) => `${s.ax}|${s.from}|${s.to}|${s.at}`;
 
 /** The stretches of wall that need a tape measure. Everything else follows from them: the wall
@@ -123,11 +130,14 @@ function neededWalls(sk: Sketch): Seg[] {
   sk.rooms.forEach((r, room) => r.pts.forEach((a, i) => {
     const b = r.pts[(i + 1) % r.pts.length], ax = a.y === b.y ? 'x' : 'y', fix = ax === 'x' ? 'y' : 'x';
     const lo = Math.min(a[ax], b[ax]), hi = Math.max(a[ax], b[ax]);
-    whole.push({ ax, from: lo, to: hi, at: a[fix], whole: true, room });
+    whole.push({ ax, from: lo, to: hi, at: a[fix], whole: true, room, add: WALL * (bend(r, i) + bend(r, i + 1)) / 2 }); // a wall ending at a poking-in corner is not hidden behind the next wall there
     // Another room's corner on this wall cuts it into parts, which tie the two rooms together.
     const cuts = [...new Set(corners.filter(c => c[fix] === a[fix] && c[ax] > lo && c[ax] < hi).map(c => c[ax]))].sort((p, q) => p - q);
-    if (cuts.length) [lo, ...cuts].forEach((v, k) => parts.push({ ax, from: v, to: cuts[k] ?? hi, at: a[fix], whole: false, room }));
+    if (cuts.length) [lo, ...cuts].forEach((v, k) => parts.push({ ax, from: v, to: cuts[k] ?? hi, at: a[fix], whole: false, room, add: 0 }));
   }));
+  // Walls with a plain name (top, left…) go first in each room, so the odd inside walls of an L are the ones worked out.
+  const named = (s: Seg) => (side(sk.rooms[s.room], s.ax === 'x', s.at) ? 0 : 1);
+  whole.sort((p, q) => p.room - q.room || named(p) - named(q));
   // Whole walls first, room by room; a wall is asked for only if what is known so far does not already give it.
   const head = new Map<string, string>();
   const find = (k: string): string => { const p = head.get(k); return p === undefined ? k : find(p); };
@@ -140,10 +150,11 @@ function neededWalls(sk: Sketch): Seg[] {
 
 export interface Question { key: string; room: number; text: string; how: string; a: P; b: P; optional?: boolean } // a–b: the part of the sketch to light up
 
-/** Which wall of its room this is, as it looks on the drawing. */
+/** Which wall of its room this is, as it looks on the drawing. Empty for a wall no single word fits, like the inside walls of an L. */
 function side(r: SRoom, level: boolean, at: number): string {
-  const v = r.pts.map(p => (level ? p.y : p.x)), mid = (Math.min(...v) + Math.max(...v)) / 2;
-  return level ? (at < mid ? 'top' : 'bottom') : at < mid ? 'left' : 'right';
+  const v = r.pts.map(p => (level ? p.y : p.x));
+  if (r.pts.filter((p, i) => { const q = r.pts[(i + 1) % r.pts.length]; return (p.y === q.y) === level && (level ? p.y : p.x) === at; }).length !== 1) return '';
+  return at === Math.min(...v) ? (level ? 'top' : 'left') : at === Math.max(...v) ? (level ? 'bottom' : 'right') : '';
 }
 
 /** Every number the app needs, in the order it asks for them: one room at a time, its walls, then its doors and windows. */
@@ -152,7 +163,7 @@ export function questions(sk: Sketch): Question[] {
     const wall = side(sk.rooms[s.room], s.ax === 'x', s.at);
     return {
       key: segKey(s), room: s.room,
-      text: s.whole ? `How long is the ${wall} wall?` : `How long is the orange part of the ${wall} wall?`,
+      text: s.whole ? (wall ? `How long is the ${wall} wall?` : 'How long is the orange wall?') : `How long is the orange part of ${wall ? `the ${wall}` : 'this'} wall?`,
       how: s.whole ? 'Measure along the floor, inside the room, from one corner to the other.' : 'Measure along the floor between the two orange dots. Each dot is a corner, or the spot where another wall meets this one.',
       a: s.ax === 'x' ? { x: s.from, y: s.at } : { x: s.at, y: s.from }, b: s.ax === 'x' ? { x: s.to, y: s.at } : { x: s.at, y: s.to },
     };
@@ -160,7 +171,7 @@ export function questions(sk: Sketch): Question[] {
   for (const o of sk.openings) {
     const g = openingShape(sk, o, 14), k = `o${o.id}`, r = sk.rooms[o.room], p = r.pts[o.edge], n = r.pts[(o.edge + 1) % r.pts.length];
     const wall = side(r, p.y === n.y, p.y === n.y ? p.y : p.x), room = o.room;
-    out.push({ key: k + 'w', room, text: `How wide is the ${o.kind} on the ${wall} wall?`, how: o.kind === 'door' ? 'Measure the gap you walk through, from one side of the frame to the other.' : 'Measure the glass, from its left edge to its right edge.', a: g.p1, b: g.p2 });
+    out.push({ key: k + 'w', room, text: wall ? `How wide is the ${o.kind} on the ${wall} wall?` : `How wide is the orange ${o.kind}?`, how: o.kind === 'door' ? 'Measure the gap you walk through, from one side of the frame to the other.' : 'Measure the glass, from its left edge to its right edge.', a: g.p1, b: g.p2 });
     out.push({ key: k + 'd', room, text: `How far is that ${o.kind} from the corner?`, how: `Measure along the wall, from the orange corner to the near edge of the ${o.kind}.`, a: g.corner, b: g.p1 });
     if (o.kind === 'window') out.push(
       { key: k + 's', room, text: 'How high is the bottom of that window?', how: 'Measure straight up from the floor to the bottom of the glass.', a: g.p1, b: g.p2, optional: true },
@@ -182,7 +193,7 @@ function solve(sk: Sketch, ans: Answers) {
   let cm = 0, px = 0;
   // shortcut: a wall between rooms is taken as 20 cm thick, and a part of a wall is used as typed;
   // ask for the wall thickness if whole houses come out too long or short.
-  const real = (s: Seg) => (ans[segKey(s)] > 0 ? ans[segKey(s)] + (s.whole ? WALL : 0) : 0);
+  const real = (s: Seg) => (ans[segKey(s)] > 0 ? Math.max(1, ans[segKey(s)] + s.add) : 0);
   for (const s of walls) if (real(s)) { cm += real(s); px += s.to - s.from; }
   const scale = px ? cm / px : 3;
   const pos = { x: new Map<number, number>(), y: new Map<number, number>() };
@@ -221,8 +232,9 @@ export function sketchPlan(sk: Sketch, ans: Answers): { pts: P[]; edges: [number
   for (const o of sk.openings) {
     const r = sk.rooms[o.room], a = cm(r.pts[o.edge]), b = cm(r.pts[(o.edge + 1) % r.pts.length]), l = len(a, b), k = `o${o.id}`;
     const w = Math.min(ans[k + 'w'] > 0 ? ans[k + 'w'] : o.kind === 'door' ? 80 : 100, l - WALL);
-    const from = ans[k + 'd'] >= 0 ? ans[k + 'd'] + WALL / 2 : (o.t < 0.5 ? o.t : 1 - o.t) * l - w / 2; // typed from the inside corner
-    const g = place(a, b, into(r, o.edge), o, Math.max(WALL / 2, from), w);
+    const half = bend(r, o.t < 0.5 ? o.edge : o.edge + 1) * WALL / 2; // typed from the inside corner, which sits before the wall's end, or past it at a poking-in corner
+    const from = ans[k + 'd'] >= 0 ? ans[k + 'd'] + half : (o.t < 0.5 ? o.t : 1 - o.t) * l - w / 2;
+    const g = place(a, b, into(r, o.edge), o, Math.max(half, 0, from), w);
     const item = openingItem(o.kind, g.hinge, g.other, g.inside);
     const note = o.kind === 'window' && ans[k + 's'] >= 0 && ans[k + 'h'] > 0 ? heightNote(ans[k + 's'], ans[k + 's'] + ans[k + 'h']) : undefined;
     if (item) furniture.push(note ? { ...item, note } : item);

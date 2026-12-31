@@ -153,7 +153,7 @@ export function Sketch({ open, onClose }: { open: boolean; onClose(): void }) {
         {step === 'draw' && <>
           <small>Step 1 of 3</small>
           <strong>{doc.rooms.length ? 'Draw the next room right beside it.' : 'Draw a room with your finger.'}</strong>
-          <span>{doc.rooms.length ? 'Rooms that touch snap together. A hallway counts as a room.' : 'Go round it, or drag from one corner to the opposite corner. It does not have to be neat or the right size.'}</span>
+          <span>{doc.rooms.length ? 'Rooms that touch snap together. A hallway counts as a room.' : 'Go round its walls and it keeps its shape, so an L-shaped room works too. For a plain box you can just drag from corner to corner. It does not have to be neat.'}</span>
           <div className="sk-go">
             <button className="go" disabled={!doc.rooms.length} onClick={() => setStep('doors')}>All rooms drawn <ArrowRight size={16} /></button>
           </div>

@@ -127,3 +127,23 @@ test('questions go one room at a time and say which wall', () => {
     'How high is the bottom of that window?', 'How tall is that window?']);
   assert.ok(qs.every(q => q.how.startsWith('Measure')));
 });
+
+test('an L-shaped room: four plainly named walls to measure, the inside-corner walls are worked out', () => {
+  // Real room, cm inside: top 500, right 150, then in 250, down 250, bottom 250, left 400.
+  const sk: Sketch = { rooms: [strokeRoom(finger([{ x: 40, y: 40 }, { x: 240, y: 40 }, { x: 240, y: 120 }, { x: 140, y: 120 }, { x: 140, y: 220 }, { x: 40, y: 220 }], 6), [])!], openings: [] };
+  const qs = questions(sk), size: Record<string, number> = { top: 500, right: 150, bottom: 250, left: 400 }, ans: Answers = {};
+  assert.equal(qs.length, 4);
+  assert.equal(wallsSaved(sk), 2);
+  for (const q of qs) ans[q.key] = size[/the (\w+) wall/.exec(q.text)![1]];
+  const plan = sketchPlan(sk, ans);
+  const xs = [...new Set(plan.pts.map(p => Math.round(p.x)))].sort((a, b) => a - b), ys = [...new Set(plan.pts.map(p => Math.round(p.y)))].sort((a, b) => a - b);
+  assert.deepEqual(xs.map(x => x - xs[0]), [0, 270, 520]); // the inside wall across comes out 250, as in the real room
+  assert.deepEqual(ys.map(y => y - ys[0]), [0, 170, 420]); // the inside wall down comes out 250
+  assert.equal(plan.edges.length, 6);
+  // A door on the inside wall going down, 30 from the inside corner: no single word fits that wall.
+  const pts = sk.rooms[0].pts, px = pts.map(p => p.x), edge = pts.findIndex((p, k) => p.x === pts[(k + 1) % 6].x && p.x > Math.min(...px) && p.x < Math.max(...px));
+  sk.openings.push({ id: 1, kind: 'door', room: 0, edge, t: pts[edge].y < pts[(edge + 1) % 6].y ? 0.2 : 0.8, turn: 0 });
+  assert.ok(questions(sk).some(q => q.text === 'How wide is the orange door?'));
+  const d = doorLine(sketchPlan(sk, { ...ans, o1w: 80, o1d: 30 }).furniture[0]);
+  near(d.y - ys[0], 160 + 30 + 40, 0.5, 'door middle'); // the inside corner is at 160: the wall's middle line (170) less half its thickness
+});
