@@ -25,6 +25,7 @@ export interface FurnitureItem {
   shape?: 'rect' | 'round' | 'L';
   note?: string;            // shown beside the item, e.g. how high a window sits
   room?: number;            // the measured room it came with
+  arm?: number;             // L-shaped pieces: how deep each arm is, cm
   tall?: number;            // how high the piece stands, cm; only shown, a plan is flat
   flip?: boolean;           // mirror the sprite, e.g. to move a door's hinge to the other side
 }

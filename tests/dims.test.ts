@@ -239,5 +239,7 @@ test('a piece typed in plain words gets its size and shape', async () => {
   assert.deepEqual([r(d.w), r(d.d)], [60, 80]);
   const { outline } = await import('../src/measure/shape.ts');
   assert.deepEqual(outline({ w: 280, h: 215, shape: 'L' }), [0, 0, 280, 0, 280, 95, 95, 95, 95, 215, 0, 215]);
+  assert.deepEqual(outline({ w: 280, h: 215, shape: 'L', arm: 120 }), [0, 0, 280, 0, 280, 120, 120, 120, 120, 215, 0, 215], 'a set arm depth is used');
+  assert.equal(outline({ w: 100, h: 60, shape: 'L', arm: 500 })[5], 54, 'an arm cannot swallow the whole piece');
   assert.deepEqual(outline({ w: 280, h: 215, shape: 'L', flip: true }), [0, 0, 280, 0, 280, 215, 185, 215, 185, 95, 0, 95]);
 });

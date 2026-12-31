@@ -1,6 +1,6 @@
 import { Group, Rect, Line, Ellipse, Text, Image as KImage } from 'react-konva';
 import type { FurnitureItem } from '../types';
-import { outline } from '../measure/shape';
+import { outline, armOf } from '../measure/shape';
 import { size } from '../units';
 
 /** One piece of furniture: a catalog sprite, or a labelled outline for measured / imported pieces. */
@@ -13,7 +13,7 @@ export function FurnitureShape({ item, img }: { item: FurnitureItem; img?: HTMLI
         {item.shape === 'round' ? <Ellipse x={w / 2} y={h / 2} radiusX={w / 2} radiusY={h / 2} {...style} />
           : item.shape === 'L' ? <Line closed points={outline(item)} {...style} />
           : <Rect width={w} height={h} {...style} />}
-        <Text text={`${item.name}\n${size(w)} × ${size(h)}${item.tall ? `\n${size(item.tall)} high` : ''}`} width={w} height={item.shape === 'L' ? outline({ ...item, flip: false })[5] : h} align="center" verticalAlign="middle"
+        <Text text={`${item.name}\n${size(w)} × ${size(h)}${item.tall ? `\n${size(item.tall)} high` : ''}`} width={w} height={item.shape === 'L' ? armOf(item) : h} align="center" verticalAlign="middle"
           fontSize={Math.max(6, Math.min(13, w / 8, h / 3))} fill="#333" />
       </Group>
     );

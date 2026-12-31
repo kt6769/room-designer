@@ -516,3 +516,10 @@ body { overflow: hidden; font-family: Inter, "Segoe UI Variable Text", "Segoe UI
 .save-box p { margin: 0 0 12px; }
 .save-box button { display: block; width: 100%; min-height: 48px; margin-top: 8px; text-align: left; }
 .save-box button span { display: block; font-weight: 400; opacity: .7; font-size: 13px; }
+
+/* Plain shapes to resize */
+.quick { padding: 8px; border-bottom: 1px solid #efebe4; display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: #555; }
+.quick span { flex: 1 1 100%; }
+.quick button { padding: 8px 12px; min-height: 36px; border: 1px solid #dcd6cc; border-radius: 18px; background: #fff; font: inherit; font-weight: 600; color: #333; cursor: pointer; }
+.quick button:active { background: #e4efea; }
+.selection-panel select { font-size: 16px; padding: 5px; border: 1px solid #dcd6cc; border-radius: 4px; background: #fff; }

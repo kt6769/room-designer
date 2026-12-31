@@ -5,6 +5,7 @@ import { FurniturePanel } from './ui/FurniturePanel';
 import { PrintView } from './ui/PrintView';
 import { useStore } from './store';
 import { INCH } from './units';
+import { armOf } from './measure/shape';
 import './App.css';
 
 function SelectionPanel() {
@@ -50,6 +51,11 @@ function SelectionPanel() {
         onChange={e => +e.target.value > 0 && updateFurniture(selectedId, { w: +e.target.value * unit })} /> {un}</label>
       <label>D <input type="number" value={hCm} min={1}
         onChange={e => +e.target.value > 0 && updateFurniture(selectedId, { h: +e.target.value * unit })} /> {un}</label>
+      {item.shape === 'L' && <label>Arm <input type="number" value={Math.round(armOf(item) / unit * 10) / 10} min={1}
+        onChange={e => +e.target.value > 0 && updateFurniture(selectedId, { arm: +e.target.value * unit })} /> {un}</label>}
+      {item.name !== undefined && <select aria-label="Shape" value={item.shape ?? 'rect'} onChange={e => updateFurniture(selectedId, { shape: e.target.value as 'rect' | 'round' | 'L' })}>
+        <option value="rect">Rectangle</option><option value="round">Round</option><option value="L">L-shape</option>
+      </select>}
       <label>R <input type="number" value={rot}
         onChange={e => updateFurniture(selectedId, { rot: +e.target.value })} /> °</label>
       <button className="sel-flip" title="Turn a quarter" aria-label="Turn a quarter" onClick={() => {

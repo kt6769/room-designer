@@ -6,6 +6,12 @@ import type { CatalogItem, FurnitureItem } from '../types';
 import { parseDims, type Dims } from '../dims';
 import { INCH, size } from '../units';
 
+// Plain outlines at a usual size (cm), meant to be resized to the real piece.
+const QUICK: [string, number, number, Dims['shape']][] = [
+  ['Chair', 50, 50, 'rect'], ['Armchair', 90, 90, 'rect'], ['Footstool', 60, 45, 'rect'], ['Round stool', 45, 45, 'round'],
+  ['Couch', 215, 95, 'rect'], ['L couch', 280, 215, 'L'], ['Table', 150, 90, 'rect'], ['Round table', 120, 120, 'round'],
+];
+
 const TOOLBAR_W = 80;
 const PANEL_W   = 260;
 
@@ -43,7 +49,7 @@ export function FurniturePanel() {
     const cy = (-stageY + (window.innerHeight - barH) / 2) / stageScale;
     const x = cx + (Math.random() - 0.5) * 60;
     const y = cy + (Math.random() - 0.5) * 60;
-    addFurniture(item, x, y, extra);
+    useStore.getState().select(addFurniture(item, x, y, extra)); // selected at once, so its size boxes are right there
     if (isMobile) setMobileOpen(false);
   }, [isMobile, stageX, stageY, stageScale, addFurniture]);
 
@@ -65,6 +71,12 @@ export function FurniturePanel() {
       <div className={'furniture-panel' + (isMobile && !mobileOpen ? ' mobile-closed' : '')}>
         <LinkImport onAdd={(name, w, d, shape, tall) =>
           addItem({ name, imagePath: 'generic-object', width: w / 100, height: d / 100, zIndex: 100 }, { name, shape, tall })} />
+        <div className="quick">
+          <span>Or tap a plain shape, then set its size:</span>
+          {QUICK.map(([name, w, d, shape]) => (
+            <button key={name} onClick={() => addItem({ name, imagePath: 'generic-object', width: w / 100, height: d / 100, zIndex: 100 }, { name, shape })}>{name}</button>
+          ))}
+        </div>
         <div className="panel-row">
         <div className="cat-list">
           {visibleCats.map((c, i) => (
